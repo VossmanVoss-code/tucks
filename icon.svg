@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f2035"/>
+      <stop offset="100%" stop-color="#0b1520"/>
+    </linearGradient>
+    <linearGradient id="peakGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c8e8f5" stop-opacity="1"/>
+      <stop offset="60%" stop-color="#8fbcd4" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#162436" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="skyLine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5aadcf" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#5aadcf" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded square background -->
+  <rect width="512" height="512" rx="114" fill="url(#bgGrad)"/>
+
+  <!-- Subtle grid lines -->
+  <line x1="0" y1="256" x2="512" y2="256" stroke="#5aadcf" stroke-width="0.5" opacity="0.08"/>
+  <line x1="256" y1="0" x2="256" y2="512" stroke="#5aadcf" stroke-width="0.5" opacity="0.08"/>
+
+  <!-- Back mountain (darker) -->
+  <polygon points="340,390 480,390 410,190" fill="#1a2f42" opacity="0.8"/>
+
+  <!-- Main mountain -->
+  <polygon points="256,72 440,390 72,390" fill="#162436"/>
+
+  <!-- Snow gradient overlay on main peak -->
+  <polygon points="256,72 440,390 72,390" fill="url(#peakGrad)" opacity="0.5"/>
+
+  <!-- Snow cap -->
+  <polygon points="256,72 308,178 204,178" fill="white" opacity="0.92"/>
+  <polygon points="256,72 308,178 204,178" fill="url(#skyLine)"/>
+
+  <!-- Ski track line down center -->
+  <path d="M 256 178 Q 248 280 230 390" stroke="#5aadcf" stroke-width="3.5"
+        fill="none" stroke-linecap="round" opacity="0.55" stroke-dasharray="6 5"/>
+
+  <!-- Sun / moon -->
+  <circle cx="400" cy="110" r="22" fill="#5aadcf" opacity="0.18" filter="url(#glow)"/>
+  <circle cx="400" cy="110" r="13" fill="#c8e8f5" opacity="0.85" filter="url(#glow)"/>
+
+  <!-- Stars -->
+  <circle cx="130" cy="95"  r="2" fill="white" opacity="0.5"/>
+  <circle cx="165" cy="130" r="1.5" fill="white" opacity="0.35"/>
+  <circle cx="340" cy="75"  r="1.5" fill="white" opacity="0.4"/>
+  <circle cx="370" cy="150" r="1" fill="white" opacity="0.3"/>
+  <circle cx="100" cy="150" r="1" fill="white" opacity="0.3"/>
+
+  <!-- Bottom pill label -->
+  <rect x="110" y="414" width="292" height="58" rx="29" fill="#5aadcf" opacity="0.12"/>
+  <rect x="110" y="414" width="292" height="58" rx="29" stroke="#5aadcf" stroke-width="1.5" fill="none" opacity="0.25"/>
+  <text x="256" y="453" font-family="-apple-system,Arial,sans-serif" font-weight="900"
+        font-size="36" fill="#c8e8f5" text-anchor="middle" letter-spacing="4" opacity="0.95">TUCKS</text>
+</svg>

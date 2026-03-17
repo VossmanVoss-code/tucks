@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tucks</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tucks">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b1520">
+<meta name="description" content="Live ski touring safety dashboard for Tuckerman Ravine, Mt Washington NH">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0b1520;
+  --surface:  #111e2d;
+  --card:     #162436;
+  --border:   rgba(255,255,255,0.07);
+  --text:     #e8f2f8;
+  --muted:    #4a6a80;
+  --sky:      #5aadcf;
+  --snow:     #c8e8f5;
+  --go:       #3dba7a;
+  --caution:  #e0a020;
+  --nogo:     #d94040;
+  --avy1:     #4caf7d;
+  --avy2:     #d4c020;
+  --avy3:     #e08020;
+  --avy4:     #d94040;
+  --avy5:     #7b0a0a;
+  --tab-h:    56px;
+  --safe-zone: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  overflow: hidden;
+}
+
+/* ── App shell ─────────────────────────────────────── */
+#app { display: flex; flex-direction: column; height: 100dvh; }
+
+/* ── Header ────────────────────────────────────────── */
+header {
+  flex-shrink: 0;
+  padding: 16px 20px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  background: var(--bg);
+}
+.header-left h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--snow);
+}
+.header-left p {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+#refreshBtn {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--sky);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+#refreshBtn:active { transform: scale(0.9); }
+#refreshBtn.spinning { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Tab bar ───────────────────────────────────────── */
+#tabBar {
+  flex-shrink: 0;
+  display: flex;
+  padding: 12px 20px 0;
+  gap: 6px;
+  background: var(--bg);
+}
+.tab {
+  flex: 1;
+  height: 32px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+}
+.tab.active {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+/* ── Scroll area ───────────────────────────────────── */
+#scrollArea {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 16px calc(16px + var(--safe-zone));
+  scroll-behavior: smooth;
+}
+#scrollArea::-webkit-scrollbar { display: none; }
+
+/* ── Section visibility ────────────────────────────── */
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── Loading overlay ───────────────────────────────── */
+#loadingBar {
+  height: 2px;
+  background: linear-gradient(90deg, var(--sky), var(--go));
+  width: 0%;
+  transition: width 0.6s ease;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+}
+
+/* ── Verdict hero ──────────────────────────────────── */
+#verdictHero {
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  min-height: 90px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+#verdictHero:active { opacity: 0.85; }
+#verdictHero.go    { border-color: var(--go);      background: rgba(61,186,122,0.08); }
+#verdictHero.caution { border-color: var(--caution); background: rgba(224,160,32,0.08); }
+#verdictHero.nogo  { border-color: var(--nogo);    background: rgba(217,64,64,0.08); }
+
+.verdict-emoji { font-size: 36px; flex-shrink: 0; }
+.verdict-body strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.verdict-body span {
+  display: block;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  color: rgba(232,242,248,0.65);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.verdict-placeholder {
+  font-size: 13px;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ── Metric row ────────────────────────────────────── */
+.metric-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.metric-card {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+.metric-icon { font-size: 20px; margin-bottom: 6px; display: block; }
+.metric-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.metric-value {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--snow);
+  line-height: 1;
+}
+.metric-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.3;
+}
+
+/* ── Avy gauge ─────────────────────────────────────── */
+#avyCard {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 8px;
+}
+.avy-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.avy-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.avy-badge {
+  font-size: 11px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 3px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.05em;
+}
+.avy-scale {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.avy-seg {
+  flex: 1;
+  border-radius: 2px;
+  opacity: 0.3;
+  transition: opacity 0.4s;
+}
+.avy-seg.active { opacity: 1; }
+.avy-seg-1 { background: var(--avy1); }
+.avy-seg-2 { background: var(--avy2); }
+.avy-seg-3 { background: var(--avy3); }
+.avy-seg-4 { background: var(--avy4); }
+.avy-seg-5 { background: var(--avy5); }
+.avy-problems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.avy-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--border);
+  color: rgba(232,242,248,0.7);
+}
+
+/* ── Outlook strip ─────────────────────────────────── */
+#outlookCard {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+.outlook-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.outlook-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(232,242,248,0.8);
+}
+
+/* ── Best time chip ────────────────────────────────── */
+#bestTimeCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(90,173,207,0.08);
+  border: 1.5px solid rgba(90,173,207,0.2);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+.best-time-icon { font-size: 22px; flex-shrink: 0; }
+.best-time-body {}
+.best-time-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--sky);
+  margin-bottom: 2px;
+}
+.best-time-text { font-size: 13px; line-height: 1.4; color: rgba(232,242,248,0.85); }
+
+/* ── Window cards ──────────────────────────────────── */
+.window-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.window-scroll::-webkit-scrollbar { display: none; }
+.wcard {
+  flex-shrink: 0;
+  width: 130px;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+.wcard-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.wcard-donut {
+  position: relative;
+  width: 60px; height: 60px;
+  margin: 0 auto 8px;
+}
+.wcard-donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.wcard-donut-track { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 5; }
+.wcard-donut-fill  { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+.wcard-score {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--snow);
+}
+.wcard-notes {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* ── Safety tab ────────────────────────────────────── */
+.safety-section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 2px;
+  margin: 16px 0 8px;
+}
+.safety-section-label:first-child { margin-top: 0; }
+
+.hazard-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--card);
+  border: 1.5px solid rgba(217,64,64,0.15);
+  border-radius: 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(232,242,248,0.85);
+}
+.hazard-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--nogo);
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.opp-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  background: var(--card);
+  border: 1.5px solid rgba(61,186,122,0.15);
+  border-radius: 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(232,242,248,0.85);
+}
+.opp-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--go);
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.info-card {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin-bottom: 6px;
+}
+.info-card-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--sky);
+  margin-bottom: 5px;
+}
+.info-card-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(232,242,248,0.8);
+}
+
+/* ── Field tab ─────────────────────────────────────── */
+.field-block {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 8px;
+}
+.field-block-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.field-block-icon { font-size: 18px; }
+.field-block-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.field-block-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.field-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.field-row:last-child { border-bottom: none; }
+.field-row-label { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+.field-row-value { color: var(--snow); font-weight: 600; font-size: 13px; text-align: right; max-width: 55%; }
+.field-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(232,242,248,0.7);
+  padding-top: 8px;
+}
+
+/* ── Sources ───────────────────────────────────────── */
+.sources-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.source-chip {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: rgba(90,173,207,0.08);
+  border: 1px solid rgba(90,173,207,0.2);
+  color: var(--sky);
+}
+
+/* ── Empty state ───────────────────────────────────── */
+.empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--muted);
+}
+.empty-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+.empty-text {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 1.8;
+  text-transform: uppercase;
+}
+
+/* ── Loading steps ─────────────────────────────────── */
+#loadingSteps {
+  padding: 12px 0 4px;
+}
+.lstep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  transition: color 0.3s;
+}
+.lstep.active { color: var(--caution); }
+.lstep.done   { color: var(--go); }
+.lstep.error  { color: var(--nogo); }
+.lstep-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* ── Error banner ──────────────────────────────────── */
+#errorBanner {
+  background: rgba(217,64,64,0.1);
+  border: 1px solid rgba(217,64,64,0.3);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 12px;
+  color: #ff9999;
+  font-family: 'JetBrains Mono', monospace;
+  margin-bottom: 10px;
+  display: none;
+}
+
+/* ── Animations ────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.fadein { animation: fadeUp 0.35s ease forwards; }
+
+  /* Splash screen */
+  #splashScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #0b1520;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    transition: opacity 0.5s ease 0.2s;
+  }
+  #splashScreen.hide {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #splashIcon {
+    width: 120px;
+    height: 120px;
+    border-radius: 27px;
+    margin-bottom: 24px;
+    animation: splashPop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  }
+  @keyframes splashPop {
+    from { transform: scale(0.6); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  #splashTitle {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: #c8e8f5;
+    letter-spacing: -0.02em;
+    animation: splashFade 0.5s ease 0.2s both;
+  }
+  #splashSub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #4a6a80;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 6px;
+    animation: splashFade 0.5s ease 0.35s both;
+  }
+  #splashLoader {
+    width: 40px;
+    height: 2px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 1px;
+    margin-top: 40px;
+    overflow: hidden;
+    animation: splashFade 0.5s ease 0.4s both;
+  }
+  #splashLoader::after {
+    content: '';
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #5aadcf, #3dba7a);
+    border-radius: 1px;
+    animation: splashProgress 1.2s ease 0.5s forwards;
+  }
+  @keyframes splashFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: none; }
+  }
+  @keyframes splashProgress {
+    0%   { width: 0%; }
+    60%  { width: 70%; }
+    100% { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="loadingBar"></div>
+
+<!-- Splash Screen -->
+<div id="splashScreen">
+  <img id="splashIcon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYmdHcmFkIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwZjIwMzUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMGIxNTIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwZWFrR3JhZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYzhlOGY1IiBzdG9wLW9wYWNpdHk9IjEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI2MCUiIHN0b3AtY29sb3I9IiM4ZmJjZDQiIHN0b3Atb3BhY2l0eT0iMC42Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzE2MjQzNiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJza3lMaW5lIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM1YWFkY2YiIHN0b3Atb3BhY2l0eT0iMC40Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzVhYWRjZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjMiIHJlc3VsdD0iY29sb3JlZEJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJjb2xvcmVkQmx1ciIvPjxmZU1lcmdlTm9kZSBpbj0iU291cmNlR3JhcGhpYyIvPjwvZmVNZXJnZT4KICAgIDwvZmlsdGVyPgogIDwvZGVmcz4KCiAgPCEtLSBSb3VuZGVkIHNxdWFyZSBiYWNrZ3JvdW5kIC0tPgogIDxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTE0IiBmaWxsPSJ1cmwoI2JnR3JhZCkiLz4KCiAgPCEtLSBTdWJ0bGUgZ3JpZCBsaW5lcyAtLT4KICA8bGluZSB4MT0iMCIgeTE9IjI1NiIgeDI9IjUxMiIgeTI9IjI1NiIgc3Ryb2tlPSIjNWFhZGNmIiBzdHJva2Utd2lkdGg9IjAuNSIgb3BhY2l0eT0iMC4wOCIvPgogIDxsaW5lIHgxPSIyNTYiIHkxPSIwIiB4Mj0iMjU2IiB5Mj0iNTEyIiBzdHJva2U9IiM1YWFkY2YiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjA4Ii8+CgogIDwhLS0gQmFjayBtb3VudGFpbiAoZGFya2VyKSAtLT4KICA8cG9seWdvbiBwb2ludHM9IjM0MCwzOTAgNDgwLDM5MCA0MTAsMTkwIiBmaWxsPSIjMWEyZjQyIiBvcGFjaXR5PSIwLjgiLz4KCiAgPCEtLSBNYWluIG1vdW50YWluIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMjU2LDcyIDQ0MCwzOTAgNzIsMzkwIiBmaWxsPSIjMTYyNDM2Ii8+CgogIDwhLS0gU25vdyBncmFkaWVudCBvdmVybGF5IG9uIG1haW4gcGVhayAtLT4KICA8cG9seWdvbiBwb2ludHM9IjI1Niw3MiA0NDAsMzkwIDcyLDM5MCIgZmlsbD0idXJsKCNwZWFrR3JhZCkiIG9wYWNpdHk9IjAuNSIvPgoKICA8IS0tIFNub3cgY2FwIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMjU2LDcyIDMwOCwxNzggMjA0LDE3OCIgZmlsbD0id2hpdGUiIG9wYWNpdHk9IjAuOTIiLz4KICA8cG9seWdvbiBwb2ludHM9IjI1Niw3MiAzMDgsMTc4IDIwNCwxNzgiIGZpbGw9InVybCgjc2t5TGluZSkiLz4KCiAgPCEtLSBTa2kgdHJhY2sgbGluZSBkb3duIGNlbnRlciAtLT4KICA8cGF0aCBkPSJNIDI1NiAxNzggUSAyNDggMjgwIDIzMCAzOTAiIHN0cm9rZT0iIzVhYWRjZiIgc3Ryb2tlLXdpZHRoPSIzLjUiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjU1IiBzdHJva2UtZGFzaGFycmF5PSI2IDUiLz4KCiAgPCEtLSBTdW4gLyBtb29uIC0tPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjExMCIgcj0iMjIiIGZpbGw9IiM1YWFkY2YiIG9wYWNpdHk9IjAuMTgiIGZpbHRlcj0idXJsKCNnbG93KSIvPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjExMCIgcj0iMTMiIGZpbGw9IiNjOGU4ZjUiIG9wYWNpdHk9IjAuODUiIGZpbHRlcj0idXJsKCNnbG93KSIvPgoKICA8IS0tIFN0YXJzIC0tPgogIDxjaXJjbGUgY3g9IjEzMCIgY3k9Ijk1IiAgcj0iMiIgZmlsbD0id2hpdGUiIG9wYWNpdHk9IjAuNSIvPgogIDxjaXJjbGUgY3g9IjE2NSIgY3k9IjEzMCIgcj0iMS41IiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC4zNSIvPgogIDxjaXJjbGUgY3g9IjM0MCIgY3k9Ijc1IiAgcj0iMS41IiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC40Ii8+CiAgPGNpcmNsZSBjeD0iMzcwIiBjeT0iMTUwIiByPSIxIiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC4zIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTUwIiByPSIxIiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC4zIi8+CgogIDwhLS0gQm90dG9tIHBpbGwgbGFiZWwgLS0+CiAgPHJlY3QgeD0iMTEwIiB5PSI0MTQiIHdpZHRoPSIyOTIiIGhlaWdodD0iNTgiIHJ4PSIyOSIgZmlsbD0iIzVhYWRjZiIgb3BhY2l0eT0iMC4xMiIvPgogIDxyZWN0IHg9IjExMCIgeT0iNDE0IiB3aWR0aD0iMjkyIiBoZWlnaHQ9IjU4IiByeD0iMjkiIHN0cm9rZT0iIzVhYWRjZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIGZpbGw9Im5vbmUiIG9wYWNpdHk9IjAuMjUiLz4KICA8dGV4dCB4PSIyNTYiIHk9IjQ1MyIgZm9udC1mYW1pbHk9Ii1hcHBsZS1zeXN0ZW0sQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIKICAgICAgICBmb250LXNpemU9IjM2IiBmaWxsPSIjYzhlOGY1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBsZXR0ZXItc3BhY2luZz0iNCIgb3BhY2l0eT0iMC45NSI+VFVDS1M8L3RleHQ+Cjwvc3ZnPg==" alt="Tucks">
+  <div id="splashTitle">Tuckerman's</div>
+  <div id="splashSub">Mt Washington · NH</div>
+  <div id="splashLoader"></div>
+</div>
+<div id="app">
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <h1>Tuckerman's</h1>
+      <p id="lastUpdated">Mt Washington · White Mtns, NH</p>
+    </div>
+    <button id="refreshBtn" onclick="fetchAll()" title="Refresh">⟳</button>
+  </header>
+
+  <!-- Tab bar -->
+  <div id="tabBar">
+    <button class="tab active" onclick="switchTab('overview')">📊 Overview</button>
+    <button class="tab" onclick="switchTab('safety')">⚠ Safety</button>
+    <button class="tab" onclick="switchTab('field')">🎿 Field</button>
+  </div>
+
+  <!-- Scroll area -->
+  <div id="scrollArea">
+
+    <!-- ── OVERVIEW TAB ── -->
+    <div class="section active" id="tab-overview">
+      <div id="errorBanner"></div>
+
+      <!-- Verdict hero -->
+      <div id="verdictHero" onclick="switchTab('safety')">
+        <div class="verdict-emoji" id="verdictEmoji">🏔</div>
+        <div class="verdict-body" id="verdictBody">
+          <div class="verdict-placeholder">Tap ⟳ to fetch live conditions</div>
+        </div>
+      </div>
+
+      <!-- Loading steps (shown while loading) -->
+      <div id="loadingSteps" style="display:none">
+        <div class="lstep" id="ls-wx"><div class="lstep-dot"></div>Weather &amp; forecast</div>
+        <div class="lstep" id="ls-avy"><div class="lstep-dot"></div>Avalanche danger</div>
+        <div class="lstep" id="ls-obs"><div class="lstep-dot"></div>Field reports &amp; community</div>
+        <div class="lstep" id="ls-ai"><div class="lstep-dot"></div>Safety synthesis</div>
+      </div>
+
+      <!-- Weather metrics -->
+      <div class="metric-row" id="wxRow" style="display:none">
+        <div class="metric-card">
+          <span class="metric-icon">🌡</span>
+          <div class="metric-label">Temp</div>
+          <div class="metric-value" id="m-temp">—</div>
+          <div class="metric-sub" id="m-temp-sub"></div>
+        </div>
+        <div class="metric-card">
+          <span class="metric-icon">💨</span>
+          <div class="metric-label">Wind</div>
+          <div class="metric-value" id="m-wind">—</div>
+          <div class="metric-sub" id="m-wind-sub"></div>
+        </div>
+      </div>
+      <div class="metric-row" id="snowRow" style="display:none">
+        <div class="metric-card">
+          <span class="metric-icon">❄️</span>
+          <div class="metric-label">Snow depth</div>
+          <div class="metric-value" id="m-depth">—</div>
+          <div class="metric-sub" id="m-depth-sub"></div>
+        </div>
+        <div class="metric-card">
+          <span class="metric-icon">🕐</span>
+          <div class="metric-label">Best window</div>
+          <div class="metric-value" id="m-besttime" style="font-size:14px;line-height:1.2">—</div>
+          <div class="metric-sub" id="m-besttime-sub"></div>
+        </div>
+      </div>
+
+      <!-- Avy gauge -->
+      <div id="avyCard" style="display:none">
+        <div class="avy-header">
+          <span class="avy-title">🏔 Avalanche Danger</span>
+          <span class="avy-badge" id="avyBadge">—</span>
+        </div>
+        <div class="avy-scale">
+          <div class="avy-seg avy-seg-1" id="av1"></div>
+          <div class="avy-seg avy-seg-2" id="av2"></div>
+          <div class="avy-seg avy-seg-3" id="av3"></div>
+          <div class="avy-seg avy-seg-4" id="av4"></div>
+          <div class="avy-seg avy-seg-5" id="av5"></div>
+        </div>
+        <div class="avy-problems" id="avyProblems"></div>
+      </div>
+
+      <!-- 5-day outlook -->
+      <div id="outlookCard" style="display:none">
+        <div class="outlook-label">📅 5-Day Outlook</div>
+        <div class="outlook-text" id="outlookText"></div>
+      </div>
+
+      <!-- Touring windows -->
+      <div id="windowsSection" style="display:none">
+        <div class="outlook-label" style="margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);">Upcoming Windows</div>
+        <div class="window-scroll" id="windowScroll"></div>
+      </div>
+    </div>
+
+    <!-- ── SAFETY TAB ── -->
+    <div class="section" id="tab-safety">
+      <div class="empty" id="safetyEmpty">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-text">Fetch conditions<br>to see safety analysis</div>
+      </div>
+      <div id="safetyContent" style="display:none"></div>
+    </div>
+
+    <!-- ── FIELD TAB ── -->
+    <div class="section" id="tab-field">
+      <div class="empty" id="fieldEmpty">
+        <div class="empty-icon">🎿</div>
+        <div class="empty-text">Fetch conditions<br>to see field reports</div>
+      </div>
+      <div id="fieldContent" style="display:none"></div>
+    </div>
+
+  </div><!-- /scrollArea -->
+</div><!-- /app -->
+
+<script>
+// ─────────────────────────────────────────────────────────────────
+// DATA ENGINE (identical prompts to desktop version)
+// ─────────────────────────────────────────────────────────────────
+const API_URL = "https://api.anthropic.com/v1/messages";
+
+async function callClaude(prompt, systemPrompt, maxTokens = 1200) {
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: maxTokens,
+      system: systemPrompt || 'You are an expert alpine safety advisor for Tuckerman Ravine on Mount Washington, NH.',
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  if (!response.ok) throw new Error(`API error ${response.status}`);
+  const data = await response.json();
+  return (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+}
+
+function parseJSON(raw) {
+  try { return JSON.parse(raw.replace(/```json|```/g, '').trim()); } catch (_) {}
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
+  return null;
+}
+
+async function fetchWeather(today) {
+  return callClaude(
+    `Today is ${today}. Gather the current and upcoming weather for Tuckerman Ravine (elevation ~4,400ft / 1,350m) on Mount Washington, NH.
+Search and fetch the following in order of priority:
+1. Search "mountain-forecast.com Tuckerman Ravine forecast" — the page at https://www.mountain-forecast.com/peaks/Tuckerman-Ravine/forecasts/1350 has a 7-day table with temperature, wind, precipitation type, and cloud cover at 1350m. Extract any summary text visible.
+2. Search "Mount Washington Observatory higher summits forecast today" for current summit temperature, wind speed/direction, and any icing or visibility notes.
+3. Search "NOAA Mount Washington forecast" for NWS data.
+4. Search "White Mountain Ski Co backcountry conditions ${today}" for recent posts.
+Return ONLY compact JSON (no markdown):
+{"tempF":null_or_number,"windMph":null_or_number,"windDir":"string","recentSnowIn":null_or_number,"snowDepthIn":null_or_number,"freezeLevelFt":null_or_number,"conditions":"1-sentence snapshot","fiveDayOutlook":"2-3 sentence narrative from mountain-forecast","sources":["s1","s2"]}`,
+    'Extract weather data. Return ONLY valid compact JSON. No markdown. Use null for missing values.',
+    1000
+  );
+}
+
+async function fetchAvalanche(today) {
+  return callClaude(
+    `Today is ${today}. Get the current avalanche forecast and snowpack for Mount Washington / Tuckerman Ravine from MWAC.
+1. Search "Mount Washington Avalanche Center forecast today ${today}" — find danger rating (Low/Moderate/Considerable/High/Extreme) and avalanche problems.
+2. Search "MWAC presidential range avalanche danger" for numeric rating (1-5).
+3. Search "mountwashingtonavalanchecenter.org observations Tuckerman Ravine" for recent field obs.
+4. Search "Mount Washington snowpack weak layer 2026" for structural concerns.
+5. Search "White Mountain Ski Co avalanche Tuckerman" for local reports.
+Return ONLY compact JSON (no markdown):
+{"dangerRating":"Low|Moderate|Considerable|High|Extreme","dangerNumber":1_to_5,"primaryProblems":["p1","p2"],"aspectsToAvoid":"string","recentAvalancheActivity":"string or null","snowpackNotes":"string or null","travelAdvice":"1-sentence advice","fieldNotes":"string or null","sources":["s1","s2"]}`,
+    'Extract avalanche safety data. Return ONLY valid compact JSON. No markdown. Use null for missing text fields.',
+    1000
+  );
+}
+
+async function fetchObservations(today) {
+  return callClaude(
+    `Today is ${today}. Find recent on-the-ground ski touring conditions for Tuckerman Ravine.
+1. AMC Hermit Lake — fetch https://www.outdoors.org/weather-trail-conditions/ and find "Hermit Lake Shelters (Tuckerman Ravine)". Extract temperature, snow depth, surface type, required gear, report date.
+2. OpenSnow — search "opensnow Tuckerman Ravine snow summary ${today}". Extract snowpack depth, season total, recent snowfall, summary text.
+3. Reddit r/icecoast — search "site:reddit.com/r/icecoast Tuckerman Ravine 2026" for recent trip reports and condition beta.
+4. Reddit r/skiing and r/backcountry — search "site:reddit.com Tuckerman Ravine conditions 2026".
+5. Unofficial Networks — search "unofficialnetworks.com Tuckerman Ravine 2026".
+6. White Mountain Ski Co — search "whitemountainski.co Tuckerman ${today}" for their latest post.
+7. Search "Tuckerman Ravine trip report March 2026" for any eyewitness accounts.
+8. Search "MWAC observer report Tuckerman Ravine" for field observations.
+Return ONLY compact JSON (no markdown):
+{"hermitLakeTempF":null_or_number,"hermitLakeSnowDepthIn":null_or_number,"surfaceType":"string or null","gearRequired":"string or null","skinTrackConditions":"string or null","bootpackConditions":"string or null","crowding":"low|moderate|high|unknown","lionHeadStatus":"string","openSnowSeasonTotalIn":null_or_number,"openSnowRecentSnowIn":null_or_number,"openSnowSummary":"string or null","redditSummary":"string or null","unofficialNetworksSummary":"string or null","amcReportDate":"string or null","wmscLatestNote":"string or null","keyFindings":"3-4 sentence synthesis of most important intel","sources":["s1","s2"]}`,
+    'Extract field observation data. Return ONLY valid compact JSON. No markdown.',
+    1100
+  );
+}
+
+async function fetchAnalysis(wx, avy, obs, today) {
+  return callClaude(
+    `You are an expert alpine ski touring safety advisor for Tuckerman Ravine on Mount Washington, NH. Today is ${today}.
+WEATHER (Mountain-Forecast.com, MWO, NOAA): ${JSON.stringify(wx)}
+AVALANCHE FORECAST (MWAC): ${JSON.stringify(avy)}
+FIELD OBSERVATIONS (AMC Hermit Lake, OpenSnow, Reddit r/icecoast, Unofficial Networks, MWAC observers, White Mountain Ski Co, TrailsNH): ${JSON.stringify(obs)}
+Synthesize into a comprehensive ski touring safety assessment. Return ONLY compact JSON (no markdown):
+{"summary":"2-3 sentence overview","hazards":["h1","h2","h3"],"opportunities":["o1"],"suitableFor":"experience level","bestTimeOfDay":"timing advice","verdict":"GO|CAUTION|NO-GO","verdictReason":"1-2 sentence reason","upcomingWindows":[{"label":"Today / This Weekend","score":0_to_100,"notes":"brief"},{"label":"Next 3-5 Days","score":0_to_100,"notes":"brief"},{"label":"Next 1-2 Weeks","score":0_to_100,"notes":"brief"},{"label":"Late March / April","score":0_to_100,"notes":"seasonal"}]}`,
+    'Backcountry ski safety expert. Return ONLY valid compact JSON. Be specific and actionable.',
+    1400
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────────────────────────
+let currentTab = 'overview';
+
+function switchTab(id) {
+  currentTab = id;
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  const labels = { overview: '📊 Overview', safety: '⚠ Safety', field: '🎿 Field' };
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.textContent.trim() === labels[id]) t.classList.add('active');
+  });
+  document.getElementById('scrollArea').scrollTo(0, 0);
+}
+
+function setLoadStep(id, state) {
+  const el = document.getElementById('ls-' + id);
+  if (!el) return;
+  el.className = 'lstep ' + state;
+  if (state === 'active') {
+    let i = 0; const dots = ['◌','◍','●','◍'];
+    const dot = el.querySelector('.lstep-dot');
+    const iv = setInterval(() => {
+      if (!el.classList.contains('active')) { clearInterval(iv); return; }
+      // pulse via opacity
+      dot.style.opacity = (i++ % 2 === 0) ? '1' : '0.4';
+    }, 400);
+  }
+}
+
+function setLoadBar(pct) {
+  document.getElementById('loadingBar').style.width = pct + '%';
+}
+
+function getAvyColor(n) {
+  return ['','var(--avy1)','var(--avy2)','var(--avy3)','var(--avy4)','var(--avy5)'][n] || 'var(--muted)';
+}
+
+function scoreColor(s) {
+  return s >= 70 ? 'var(--go)' : s >= 40 ? 'var(--caution)' : 'var(--nogo)';
+}
+
+function donutPath(score, color) {
+  const r = 22, circ = 2 * Math.PI * r;
+  const offset = circ - (score / 100) * circ;
+  return `<svg viewBox="0 0 52 52">
+    <circle class="wcard-donut-track" cx="26" cy="26" r="${r}"/>
+    <circle class="wcard-donut-fill" cx="26" cy="26" r="${r}"
+      stroke="${color}"
+      stroke-dasharray="${circ}"
+      stroke-dashoffset="${offset}"/>
+  </svg>`;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// RENDER FUNCTIONS
+// ─────────────────────────────────────────────────────────────────
+function renderVerdict(verdict, reason) {
+  const hero = document.getElementById('verdictHero');
+  const emoji = document.getElementById('verdictEmoji');
+  const body = document.getElementById('verdictBody');
+  hero.className = '';
+  if (verdict === 'GO') {
+    hero.classList.add('go');
+    emoji.textContent = '✅';
+    body.innerHTML = `<strong style="color:var(--go)">GO</strong><span>${reason || 'Conditions look favorable'}</span>`;
+  } else if (verdict === 'NO-GO') {
+    hero.classList.add('nogo');
+    emoji.textContent = '🚫';
+    body.innerHTML = `<strong style="color:var(--nogo)">NO-GO</strong><span>${reason || 'Stay off the mountain'}</span>`;
+  } else {
+    hero.classList.add('caution');
+    emoji.textContent = '⚠️';
+    body.innerHTML = `<strong style="color:var(--caution)">CAUTION</strong><span>${reason || 'Proceed with care'}</span>`;
+  }
+}
+
+function renderWeather(wx) {
+  if (!wx) return;
+  document.getElementById('m-temp').textContent = wx.tempF != null ? `${wx.tempF}°F` : '—';
+  document.getElementById('m-temp-sub').textContent = wx.conditions || '';
+  document.getElementById('m-wind').textContent = wx.windMph != null ? `${wx.windMph}` : '—';
+  document.getElementById('m-wind-sub').textContent = wx.windMph != null ? `mph · ${wx.windDir || ''}` : '';
+  document.getElementById('m-depth').textContent = wx.snowDepthIn != null ? `${wx.snowDepthIn}"` : (wx.recentSnowIn != null ? `${wx.recentSnowIn}"` : '—');
+  document.getElementById('m-depth-sub').textContent = wx.snowDepthIn != null ? 'Hermit Lake depth' : (wx.recentSnowIn != null ? 'recent snowfall' : '');
+  document.getElementById('wxRow').style.display = 'grid';
+  document.getElementById('snowRow').style.display = 'grid';
+  if (wx.fiveDayOutlook) {
+    document.getElementById('outlookText').textContent = wx.fiveDayOutlook;
+    document.getElementById('outlookCard').style.display = 'block';
+  }
+}
+
+function renderAvy(avy) {
+  if (!avy) return;
+  const n = avy.dangerNumber || 0;
+  const colors = { 'Low':'#3dba7a','Moderate':'#d4c020','Considerable':'#e08020','High':'#d94040','Extreme':'#7b0a0a' };
+  const color = colors[avy.dangerRating] || 'var(--muted)';
+  document.getElementById('avyBadge').textContent = avy.dangerRating || '—';
+  document.getElementById('avyBadge').style.cssText = `background:${color}22;color:${color};border:1px solid ${color}55;font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;padding:3px 10px;border-radius:20px;letter-spacing:0.05em;`;
+  for (let i = 1; i <= 5; i++) {
+    const seg = document.getElementById('av' + i);
+    seg.classList.toggle('active', i <= n);
+  }
+  const probs = document.getElementById('avyProblems');
+  probs.innerHTML = (avy.primaryProblems || []).map(p => `<span class="avy-pill">${p}</span>`).join('');
+  document.getElementById('avyCard').style.display = 'block';
+}
+
+function renderWindows(windows) {
+  if (!windows?.length) return;
+  const scroll = document.getElementById('windowScroll');
+  scroll.innerHTML = '';
+  windows.forEach(w => {
+    const score = Math.max(0, Math.min(100, w.score || 50));
+    const color = scoreColor(score);
+    const card = document.createElement('div');
+    card.className = 'wcard fadein';
+    card.innerHTML = `
+      <div class="wcard-label">${w.label}</div>
+      <div class="wcard-donut">${donutPath(score, color)}<div class="wcard-score" style="color:${color}">${score}</div></div>
+      <div class="wcard-notes">${w.notes || ''}</div>`;
+    scroll.appendChild(card);
+  });
+  // Best window
+  const best = [...windows].sort((a,b) => b.score - a.score)[0];
+  if (best) {
+    document.getElementById('m-besttime').textContent = best.label;
+    document.getElementById('m-besttime-sub').textContent = `Score ${best.score}/100`;
+  }
+  document.getElementById('windowsSection').style.display = 'block';
+}
+
+function renderSafety(analysis, avy) {
+  const content = document.getElementById('safetyContent');
+  let html = '';
+
+  // Hazards
+  if (analysis.hazards?.length) {
+    html += `<div class="safety-section-label">Hazards</div>`;
+    analysis.hazards.forEach(h => {
+      html += `<div class="hazard-item fadein"><div class="hazard-dot"></div>${h}</div>`;
+    });
+  }
+
+  // Opportunities
+  if (analysis.opportunities?.length) {
+    html += `<div class="safety-section-label">Opportunities</div>`;
+    analysis.opportunities.forEach(o => {
+      html += `<div class="opp-item fadein"><div class="opp-dot"></div>${o}</div>`;
+    });
+  }
+
+  // Info cards
+  html += `<div class="safety-section-label">Details</div>`;
+  if (analysis.suitableFor) html += `<div class="info-card fadein"><div class="info-card-label">Suitable for</div><div class="info-card-text">${analysis.suitableFor}</div></div>`;
+  if (analysis.bestTimeOfDay) html += `<div class="info-card fadein"><div class="info-card-label">⏰ Best time of day</div><div class="info-card-text">${analysis.bestTimeOfDay}</div></div>`;
+  if (avy?.aspectsToAvoid) html += `<div class="info-card fadein"><div class="info-card-label">🚫 Aspects to avoid</div><div class="info-card-text">${avy.aspectsToAvoid}</div></div>`;
+  if (avy?.snowpackNotes) html += `<div class="info-card fadein"><div class="info-card-label">❄ Snowpack</div><div class="info-card-text">${avy.snowpackNotes}</div></div>`;
+  if (avy?.recentAvalancheActivity && avy.recentAvalancheActivity !== 'null') {
+    html += `<div class="info-card fadein" style="border-color:rgba(217,64,64,0.25)"><div class="info-card-label" style="color:var(--nogo)">⚡ Recent Activity</div><div class="info-card-text">${avy.recentAvalancheActivity}</div></div>`;
+  }
+  if (avy?.travelAdvice) html += `<div class="info-card fadein"><div class="info-card-label">💬 Travel Advice</div><div class="info-card-text">${avy.travelAdvice}</div></div>`;
+
+  content.innerHTML = html;
+  document.getElementById('safetyEmpty').style.display = 'none';
+  content.style.display = 'block';
+}
+
+function renderField(obs, wx) {
+  const content = document.getElementById('fieldContent');
+  let html = '';
+
+  // Key findings
+  if (obs?.keyFindings) {
+    html += `<div class="field-block fadein"><div class="field-block-header"><span class="field-block-icon">🎿</span><span class="field-block-title">Summary</span></div><div class="field-note">${obs.keyFindings}</div></div>`;
+  }
+
+  // AMC Hermit Lake
+  const amcRows = [];
+  if (obs?.hermitLakeTempF != null) amcRows.push(['Temperature', `${obs.hermitLakeTempF}°F`]);
+  if (obs?.hermitLakeSnowDepthIn != null) amcRows.push(['Snow depth', `${obs.hermitLakeSnowDepthIn}"`]);
+  if (obs?.surfaceType) amcRows.push(['Surface', obs.surfaceType]);
+  if (obs?.gearRequired) amcRows.push(['Gear required', obs.gearRequired]);
+  if (obs?.lionHeadStatus && obs.lionHeadStatus !== 'unknown') amcRows.push(['Lion Head route', obs.lionHeadStatus]);
+  if (obs?.crowding && obs.crowding !== 'unknown') amcRows.push(['Crowding', obs.crowding]);
+  if (amcRows.length) {
+    const dateStr = obs.amcReportDate ? obs.amcReportDate : '';
+    html += `<div class="field-block fadein"><div class="field-block-header"><span class="field-block-icon">🏕</span><span class="field-block-title">AMC Hermit Lake</span><span class="field-block-date">${dateStr}</span></div>`;
+    amcRows.forEach(([l,v]) => html += `<div class="field-row"><span class="field-row-label">${l}</span><span class="field-row-value">${v}</span></div>`);
+    html += `</div>`;
+  }
+
+  // OpenSnow
+  const snowRows = [];
+  if (obs?.openSnowSeasonTotalIn != null) snowRows.push(['Season total', `${obs.openSnowSeasonTotalIn}"`]);
+  if (obs?.openSnowRecentSnowIn != null) snowRows.push(['Recent snowfall', `${obs.openSnowRecentSnowIn}"`]);
+  if (wx?.recentSnowIn != null && obs?.openSnowRecentSnowIn == null) snowRows.push(['Recent snowfall', `${wx.recentSnowIn}"`]);
+  if (snowRows.length || obs?.openSnowSummary) {
+    html += `<div class="field-block fadein"><div class="field-block-header"><span class="field-block-icon">❄️</span><span class="field-block-title">OpenSnow</span></div>`;
+    snowRows.forEach(([l,v]) => html += `<div class="field-row"><span class="field-row-label">${l}</span><span class="field-row-value">${v}</span></div>`);
+    if (obs?.openSnowSummary) html += `<div class="field-note">${obs.openSnowSummary}</div>`;
+    html += `</div>`;
+  }
+
+  // Community reports
+  if (obs?.redditSummary || obs?.unofficialNetworksSummary || obs?.wmscLatestNote) {
+    html += `<div class="field-block fadein"><div class="field-block-header"><span class="field-block-icon">💬</span><span class="field-block-title">Community Reports</span></div>`;
+    if (obs.wmscLatestNote) html += `<div class="field-row" style="flex-direction:column;align-items:flex-start;gap:3px;"><span class="field-row-label">White Mountain Ski Co</span><span style="font-size:12px;color:rgba(232,242,248,0.75);line-height:1.4;padding:4px 0">${obs.wmscLatestNote}</span></div>`;
+    if (obs.redditSummary) html += `<div class="field-row" style="flex-direction:column;align-items:flex-start;gap:3px;"><span class="field-row-label">r/icecoast & Reddit</span><span style="font-size:12px;color:rgba(232,242,248,0.75);line-height:1.4;padding:4px 0">${obs.redditSummary}</span></div>`;
+    if (obs.unofficialNetworksSummary) html += `<div class="field-row" style="flex-direction:column;align-items:flex-start;gap:3px;"><span class="field-row-label">Unofficial Networks</span><span style="font-size:12px;color:rgba(232,242,248,0.75);line-height:1.4;padding:4px 0">${obs.unofficialNetworksSummary}</span></div>`;
+    html += `</div>`;
+  }
+
+  // Sources
+  const allSources = [...(obs?.sources||[]), ...(wx?.sources||[])].filter((s,i,a)=>a.indexOf(s)===i);
+  if (allSources.length) {
+    html += `<div style="padding:4px 2px 0"><div class="safety-section-label" style="margin-top:8px;margin-bottom:6px;">Sources</div><div class="sources-list">${allSources.map(s=>`<span class="source-chip">${s}</span>`).join('')}</div></div>`;
+  }
+
+  content.innerHTML = html;
+  document.getElementById('fieldEmpty').style.display = 'none';
+  content.style.display = 'block';
+}
+
+// ─────────────────────────────────────────────────────────────────
+// MAIN ORCHESTRATOR
+// ─────────────────────────────────────────────────────────────────
+async function fetchAll() {
+  const btn = document.getElementById('refreshBtn');
+  const errBanner = document.getElementById('errorBanner');
+
+  btn.classList.add('spinning');
+  errBanner.style.display = 'none';
+  setLoadBar(5);
+
+  // Reset UI
+  ['wxRow','snowRow','avyCard','outlookCard','windowsSection'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  document.getElementById('windowScroll').innerHTML = '';
+  document.getElementById('safetyContent').style.display = 'none';
+  document.getElementById('safetyEmpty').style.display = 'block';
+  document.getElementById('fieldContent').style.display = 'none';
+  document.getElementById('fieldEmpty').style.display = 'block';
+  document.getElementById('verdictHero').className = '';
+  document.getElementById('verdictEmoji').textContent = '⏳';
+  document.getElementById('verdictBody').innerHTML = '<div class="verdict-placeholder">Fetching conditions…</div>';
+  document.getElementById('loadingSteps').style.display = 'block';
+  ['wx','avy','obs','ai'].forEach(id => setLoadStep(id, 'pending'));
+
+  const today = new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  try {
+    // Step 1: Weather
+    setLoadStep('wx', 'active');
+    setLoadBar(15);
+    const wxRaw = await fetchWeather(today);
+    const wx = parseJSON(wxRaw);
+    setLoadStep('wx', 'done');
+    setLoadBar(35);
+    renderWeather(wx);
+
+    // Step 2: Avalanche
+    setLoadStep('avy', 'active');
+    const avyRaw = await fetchAvalanche(today);
+    const avy = parseJSON(avyRaw);
+    setLoadStep('avy', 'done');
+    setLoadBar(55);
+    renderAvy(avy);
+
+    // Step 3: Observations
+    setLoadStep('obs', 'active');
+    const obsRaw = await fetchObservations(today);
+    const obs = parseJSON(obsRaw);
+    setLoadStep('obs', 'done');
+    setLoadBar(72);
+
+    // Update snow depth from obs if weather didn't have it
+    if (obs?.hermitLakeSnowDepthIn != null) {
+      document.getElementById('m-depth').textContent = `${obs.hermitLakeSnowDepthIn}"`;
+      document.getElementById('m-depth-sub').textContent = 'Hermit Lake depth';
+    }
+
+    // Step 4: Analysis
+    setLoadStep('ai', 'active');
+    const analysisRaw = await fetchAnalysis(wx, avy, obs, today);
+    const analysis = parseJSON(analysisRaw);
+    setLoadStep('ai', 'done');
+    setLoadBar(100);
+
+    if (analysis) {
+      renderVerdict(analysis.verdict, analysis.verdictReason);
+      renderWindows(analysis.upcomingWindows);
+      renderSafety(analysis, avy);
+    }
+    renderField(obs, wx);
+
+    document.getElementById('loadingSteps').style.display = 'none';
+    document.getElementById('lastUpdated').textContent = `Updated ${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+
+    // Auto-switch to overview if on a different tab
+    if (currentTab !== 'overview') switchTab('overview');
+
+    setTimeout(() => setLoadBar(0), 800);
+
+  } catch(err) {
+    ['wx','avy','obs','ai'].forEach(id => {
+      if (document.getElementById('ls-'+id)?.classList.contains('active')) setLoadStep(id, 'error');
+    });
+    errBanner.textContent = `⚠ ${err.message} — tap ⟳ to retry`;
+    errBanner.style.display = 'block';
+    setLoadBar(0);
+  }
+
+  btn.classList.remove('spinning');
+}
+</script>
+
+<script>
+// ── Splash screen dismiss ──────────────────────────────────────
+window.addEventListener('load', () => {
+  // Fonts + DOM loaded — wait a beat then dismiss splash
+  setTimeout(() => {
+    const splash = document.getElementById('splashScreen');
+    if (splash) {
+      splash.classList.add('hide');
+      setTimeout(() => splash.remove(), 700);
+    }
+  }, 1400);
+});
+
+// ── Generate PNG icons via canvas and inject into manifest dynamically ──────
+function generateIconPNG(size) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, size, size);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.src = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYmdHcmFkIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiMwZjIwMzUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjMGIxNTIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwZWFrR3JhZCIgeDE9IjAiIHkxPSIwIiB4Mj0iMCIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYzhlOGY1IiBzdG9wLW9wYWNpdHk9IjEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSI2MCUiIHN0b3AtY29sb3I9IiM4ZmJjZDQiIHN0b3Atb3BhY2l0eT0iMC42Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzE2MjQzNiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJza3lMaW5lIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiM1YWFkY2YiIHN0b3Atb3BhY2l0eT0iMC40Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iIzVhYWRjZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPGZpbHRlciBpZD0iZ2xvdyI+CiAgICAgIDxmZUdhdXNzaWFuQmx1ciBzdGREZXZpYXRpb249IjMiIHJlc3VsdD0iY29sb3JlZEJsdXIiLz4KICAgICAgPGZlTWVyZ2U+PGZlTWVyZ2VOb2RlIGluPSJjb2xvcmVkQmx1ciIvPjxmZU1lcmdlTm9kZSBpbj0iU291cmNlR3JhcGhpYyIvPjwvZmVNZXJnZT4KICAgIDwvZmlsdGVyPgogIDwvZGVmcz4KCiAgPCEtLSBSb3VuZGVkIHNxdWFyZSBiYWNrZ3JvdW5kIC0tPgogIDxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTE0IiBmaWxsPSJ1cmwoI2JnR3JhZCkiLz4KCiAgPCEtLSBTdWJ0bGUgZ3JpZCBsaW5lcyAtLT4KICA8bGluZSB4MT0iMCIgeTE9IjI1NiIgeDI9IjUxMiIgeTI9IjI1NiIgc3Ryb2tlPSIjNWFhZGNmIiBzdHJva2Utd2lkdGg9IjAuNSIgb3BhY2l0eT0iMC4wOCIvPgogIDxsaW5lIHgxPSIyNTYiIHkxPSIwIiB4Mj0iMjU2IiB5Mj0iNTEyIiBzdHJva2U9IiM1YWFkY2YiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjA4Ii8+CgogIDwhLS0gQmFjayBtb3VudGFpbiAoZGFya2VyKSAtLT4KICA8cG9seWdvbiBwb2ludHM9IjM0MCwzOTAgNDgwLDM5MCA0MTAsMTkwIiBmaWxsPSIjMWEyZjQyIiBvcGFjaXR5PSIwLjgiLz4KCiAgPCEtLSBNYWluIG1vdW50YWluIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMjU2LDcyIDQ0MCwzOTAgNzIsMzkwIiBmaWxsPSIjMTYyNDM2Ii8+CgogIDwhLS0gU25vdyBncmFkaWVudCBvdmVybGF5IG9uIG1haW4gcGVhayAtLT4KICA8cG9seWdvbiBwb2ludHM9IjI1Niw3MiA0NDAsMzkwIDcyLDM5MCIgZmlsbD0idXJsKCNwZWFrR3JhZCkiIG9wYWNpdHk9IjAuNSIvPgoKICA8IS0tIFNub3cgY2FwIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMjU2LDcyIDMwOCwxNzggMjA0LDE3OCIgZmlsbD0id2hpdGUiIG9wYWNpdHk9IjAuOTIiLz4KICA8cG9seWdvbiBwb2ludHM9IjI1Niw3MiAzMDgsMTc4IDIwNCwxNzgiIGZpbGw9InVybCgjc2t5TGluZSkiLz4KCiAgPCEtLSBTa2kgdHJhY2sgbGluZSBkb3duIGNlbnRlciAtLT4KICA8cGF0aCBkPSJNIDI1NiAxNzggUSAyNDggMjgwIDIzMCAzOTAiIHN0cm9rZT0iIzVhYWRjZiIgc3Ryb2tlLXdpZHRoPSIzLjUiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjU1IiBzdHJva2UtZGFzaGFycmF5PSI2IDUiLz4KCiAgPCEtLSBTdW4gLyBtb29uIC0tPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjExMCIgcj0iMjIiIGZpbGw9IiM1YWFkY2YiIG9wYWNpdHk9IjAuMTgiIGZpbHRlcj0idXJsKCNnbG93KSIvPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjExMCIgcj0iMTMiIGZpbGw9IiNjOGU4ZjUiIG9wYWNpdHk9IjAuODUiIGZpbHRlcj0idXJsKCNnbG93KSIvPgoKICA8IS0tIFN0YXJzIC0tPgogIDxjaXJjbGUgY3g9IjEzMCIgY3k9Ijk1IiAgcj0iMiIgZmlsbD0id2hpdGUiIG9wYWNpdHk9IjAuNSIvPgogIDxjaXJjbGUgY3g9IjE2NSIgY3k9IjEzMCIgcj0iMS41IiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC4zNSIvPgogIDxjaXJjbGUgY3g9IjM0MCIgY3k9Ijc1IiAgcj0iMS41IiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC40Ii8+CiAgPGNpcmNsZSBjeD0iMzcwIiBjeT0iMTUwIiByPSIxIiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC4zIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTUwIiByPSIxIiBmaWxsPSJ3aGl0ZSIgb3BhY2l0eT0iMC4zIi8+CgogIDwhLS0gQm90dG9tIHBpbGwgbGFiZWwgLS0+CiAgPHJlY3QgeD0iMTEwIiB5PSI0MTQiIHdpZHRoPSIyOTIiIGhlaWdodD0iNTgiIHJ4PSIyOSIgZmlsbD0iIzVhYWRjZiIgb3BhY2l0eT0iMC4xMiIvPgogIDxyZWN0IHg9IjExMCIgeT0iNDE0IiB3aWR0aD0iMjkyIiBoZWlnaHQ9IjU4IiByeD0iMjkiIHN0cm9rZT0iIzVhYWRjZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIGZpbGw9Im5vbmUiIG9wYWNpdHk9IjAuMjUiLz4KICA8dGV4dCB4PSIyNTYiIHk9IjQ1MyIgZm9udC1mYW1pbHk9Ii1hcHBsZS1zeXN0ZW0sQXJpYWwsc2Fucy1zZXJpZiIgZm9udC13ZWlnaHQ9IjkwMCIKICAgICAgICBmb250LXNpemU9IjM2IiBmaWxsPSIjYzhlOGY1IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBsZXR0ZXItc3BhY2luZz0iNCIgb3BhY2l0eT0iMC45NSI+VFVDS1M8L3RleHQ+Cjwvc3ZnPg==';
+  });
+}
+
+// Generate icon PNGs and set apple-touch-icon dynamically
+(async () => {
+  try {
+    const png512 = await generateIconPNG(512);
+    const png192 = await generateIconPNG(192);
+    const png180 = await generateIconPNG(180);
+
+    // Update apple-touch-icon link
+    let ati = document.querySelector('link[rel="apple-touch-icon"]');
+    if (!ati) { ati = document.createElement('link'); ati.rel = 'apple-touch-icon'; document.head.appendChild(ati); }
+    ati.href = png180;
+
+    // Generate splash screen images for all iPhone sizes
+    const splashSizes = [
+      [1290, 2796], [1179, 2556], [1170, 2532],
+      [1125, 2436], [750, 1334]
+    ];
+    for (const [w, h] of splashSizes) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      // Dark background
+      ctx.fillStyle = '#0b1520';
+      ctx.fillRect(0, 0, w, h);
+      // Center icon
+      const iconSize = Math.min(w, h) * 0.28;
+      const ix = (w - iconSize) / 2;
+      const iy = (h - iconSize) / 2 - h * 0.04;
+      const iconImg = new Image();
+      await new Promise(res => { iconImg.onload = res; iconImg.src = png512; });
+      // Rounded rect clip for icon
+      ctx.save();
+      const r = iconSize * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(ix + r, iy);
+      ctx.lineTo(ix + iconSize - r, iy);
+      ctx.quadraticCurveTo(ix + iconSize, iy, ix + iconSize, iy + r);
+      ctx.lineTo(ix + iconSize, iy + iconSize - r);
+      ctx.quadraticCurveTo(ix + iconSize, iy + iconSize, ix + iconSize - r, iy + iconSize);
+      ctx.lineTo(ix + r, iy + iconSize);
+      ctx.quadraticCurveTo(ix, iy + iconSize, ix, iy + iconSize - r);
+      ctx.lineTo(ix, iy + r);
+      ctx.quadraticCurveTo(ix, iy, ix + r, iy);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(iconImg, ix, iy, iconSize, iconSize);
+      ctx.restore();
+      // App name
+      ctx.fillStyle = '#c8e8f5';
+      ctx.font = `900 ${Math.round(h * 0.032)}px -apple-system, Arial`;
+      ctx.textAlign = 'center';
+      ctx.fillText("Tuckerman's", w/2, iy + iconSize + h * 0.055);
+      ctx.fillStyle = '#4a6a80';
+      ctx.font = `500 ${Math.round(h * 0.018)}px -apple-system, Arial`;
+      ctx.fillText('MT WASHINGTON · NH', w/2, iy + iconSize + h * 0.085);
+
+      const splashDataURI = canvas.toDataURL('image/png');
+      // Update the relevant apple-touch-startup-image link
+      document.querySelectorAll('link[rel="apple-touch-startup-image"]').forEach(link => {
+        const media = link.getAttribute('media') || '';
+        if (media.includes(`${Math.round(w/3)}px`) && media.includes(`${Math.round(h/3)}px`)) {
+          link.href = splashDataURI;
+        } else if (media.includes(`${Math.round(w/2)}px`) && media.includes(`${Math.round(h/2)}px`)) {
+          link.href = splashDataURI;
+        }
+      });
+    }
+  } catch(e) { console.warn('Icon generation failed:', e); }
+})();
+
+// ── Service Worker ──────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
